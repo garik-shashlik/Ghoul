@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kaneki Ken — HD Time Widget v2</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #060609;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .widget-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 520px;
+    max-height: 520px;
+    aspect-ratio: 1 / 1;
+    border-radius: 30px;
+    overflow: hidden;
+    background: #09080d;
+    box-shadow:
+      0 24px 60px rgba(0, 0, 0, 0.92),
+      0 0 0 1px rgba(255, 255, 255, 0.08),
+      inset 0 0 40px rgba(0, 0, 0, 0.85);
+  }
+  svg#kaneki-scene {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 42%, transparent 48%, rgba(4, 3, 7, 0.78) 100%);
+  }
+  .top-bar {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    z-index: 10;
+  }
+  .pill {
+    background: rgba(12, 11, 17, 0.72);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(244, 244, 250, 0.92);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    padding: 7px 12px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s, transform 0.15s;
+  }
+  .pill:active {
+    transform: scale(0.96);
+  }
+  .pill:hover {
+    border-color: rgba(235, 30, 60, 0.55);
+  }
+  .dot-indicator {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 8px #10b981;
+  }
+  .time-controls-box {
+    position: absolute;
+    top: 52px;
+    left: 16px;
+    right: 16px;
+    background: rgba(12, 11, 17, 0.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    padding: 10px 14px;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: #e5e5ec;
+    font-size: 11px;
+    transition: opacity 0.25s, transform 0.25s;
+  }
+  .time-controls-box.collapsed {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-6px);
+  }
+  .drawer-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .preset-btns {
+    display: flex;
+    gap: 5px;
+  }
+  .preset-btn {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #d4d4dc;
+    font-size: 10px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .preset-btn:hover {
+    border-color: #e11d48;
+    color: #fff;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #e11d48;
+    cursor: pointer;
+    height: 5px;
+  }
+  .bottom-hud {
+    position: absolute;
+    bottom: 14px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 8;
+  }
+  .clock-readout {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.94);
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+    line-height: 1;
+  }
+  .phase-sub {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: rgba(255, 255, 255, 0.6);
+    margin-top: 4px;
+  }
+  .rc-badge {
+    background: rgba(16, 12, 18, 0.74);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(225, 29, 72, 0.38);
+    padding: 6px 11px;
+    border-radius: 12px;
+    text-align: right;
+  }
+  .rc-val {
+    font-size: 13px;
+    font-weight: 700;
+    color: #ff3355;
+    text-shadow: 0 0 10px rgba(255, 30, 65, 0.6);
+  }
+  .rc-label {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    color: rgba(255, 255, 255, 0.5);
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+<div class="widget-card" id="card">
+  <div class="top-bar">
+    <div class="pill" id="modeToggle">
+      <span class="dot-indicator" id="modeDot"></span>
+      <span id="modeLabel">АВТО: ВРЕМЯ</span>
+    </div>
+    <div class="pill" id="panelToggle">ПОЛЗУНОК</div>
+  </div>
+
+  <div class="time-controls-box" id="timeDrawer">
+    <div class="drawer-row">
+      <span id="sliderStatus">Регулировка времени: <strong id="simClock">12:00</strong></span>
+      <div class="preset-btns">
+        <button class="preset-btn" data-min="360">06:00</button>
+        <button class="preset-btn" data-min="810">13:30</button>
+        <button class="preset-btn" data-min="1260">21:00</button>
+      </div>
+    </div>
+    <input type="range" id="timeSlider" min="0" max="1439" value="720">
+  </div>
+
+  <svg id="kaneki-scene" viewBox="0 0 500 500" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <radialGradient id="bgGlow" cx="50%" cy="42%" r="60%">
+        <stop id="bgStop0" offset="0%" stop-color="#221f2e"/>
+        <stop id="bgStop1" offset="55%" stop-color="#100e17"/>
+        <stop id="bgStop2" offset="100%" stop-color="#050508"/>
+      </radialGradient>
+
+      <radialGradient id="crimsonAura" cx="50%" cy="52%" r="48%">
+        <stop offset="0%" stop-color="#ff1236" stop-opacity="0.58"/>
+        <stop offset="55%" stop-color="#99081e" stop-opacity="0.22"/>
+        <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+      </radialGradient>
+
+      <linearGradient id="skinMain" x1="25%" y1="15%" x2="75%" y2="85%">
+        <stop id="skinStop0" offset="0%" stop-color="#f7dfd2"/>
+        <stop id="skinStop1" offset="58%" stop-color="#e8c3b2"/>
+        <stop id="skinStop2" offset="100%" stop-color="#c49484"/>
+      </linearGradient>
+
+      <linearGradient id="skinNeck" x1="50%" y1="0%" x2="50%" y2="100%">
+        <stop offset="0%" stop-color="#9c6e63"/>
+        <stop offset="35%" stop-color="#c79788"/>
+        <stop offset="100%" stop-color="#ddb3a2"/>
+      </linearGradient>
+
+      <radialGradient id="cheekShadow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#b87c72" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#b87c72" stop-opacity="0"/>
+      </radialGradient>
+
+      <!-- Layered Hair Gradients -->
+      <linearGradient id="hairBaseGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+        <stop id="hairTop" offset="0%" stop-color="#2c303d"/>
+        <stop id="hairMid" offset="50%" stop-color="#171922"/>
+        <stop id="hairBot" offset="100%" stop-color="#0b0c11"/>
+      </linearGradient>
+
+      <linearGradient id="hairAltGrad" x1="80%" y1="0%" x2="20%" y2="100%">
+        <stop id="hairAltTop" offset="0%" stop-color="#242834"/>
+        <stop id="hairAltMid" offset="55%" stop-color="#12141c"/>
+        <stop id="hairAltBot" offset="100%" stop-color="#08090d"/>
+      </linearGradient>
+
+      <linearGradient id="hairHighlightGrad" x1="0%" y1="0%" x2="100%" y2="80%">
+        <stop id="hlTop" offset="0%" stop-color="#586078" stop-opacity="0.88"/>
+        <stop id="hlMid" offset="50%" stop-color="#31374a" stop-opacity="0.45"/>
+        <stop id="hlBot" offset="100%" stop-color="#14161f" stop-opacity="0"/>
+      </linearGradient>
+
+      <linearGradient id="hairDeepShadow" x1="50%" y1="0%" x2="50%" y2="100%">
+        <stop id="hsTop" offset="0%" stop-color="#12141c"/>
+        <stop id="hsBot" offset="100%" stop-color="#06070a"/>
+      </linearGradient>
+
+      <!-- Rinkaku Kagune Shaders -->
+      <linearGradient id="kaguneCore1" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#1a0206"/>
+        <stop offset="32%" stop-color="#7a0618"/>
+        <stop offset="72%" stop-color="#d91132"/>
+        <stop offset="100%" stop-color="#ff4766"/>
+      </linearGradient>
+
+      <linearGradient id="kaguneCore2" x1="100%" y1="100%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="#140104"/>
+        <stop offset="38%" stop-color="#690514"/>
+        <stop offset="78%" stop-color="#c90e2d"/>
+        <stop offset="100%" stop-color="#ff3859"/>
+      </linearGradient>
+
+      <linearGradient id="kaguneVein" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ff1a40" stop-opacity="0.1"/>
+        <stop offset="50%" stop-color="#ff6b84" stop-opacity="0.85"/>
+        <stop offset="100%" stop-color="#ffd1d9" stop-opacity="0.95"/>
+      </linearGradient>
+
+      <filter id="kakuganGlow" x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur stdDeviation="4.5" result="blur1"/>
+        <feGaussianBlur stdDeviation="11" result="blur2"/>
+        <feMerge>
+          <feMergeNode in="blur2"/>
+          <feMergeNode in="blur1"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
+      </filter>
+
+      <filter id="kaguneGlow" x="-35%" y="-35%" width="170%" height="170%">
+        <feGaussianBlur stdDeviation="7" result="kBlur"/>
+        <feMerge>
+          <feMergeNode in="kBlur"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
+      </filter>
+
+      <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.55"/>
+      </filter>
+
+      <clipPath id="humanEyeClip">
+        <path d="M 186 244 Q 208 228 229 243 Q 208 256 186 244 Z"/>
+      </clipPath>
+      <clipPath id="ghoulEyeClip">
+        <path d="M 271 243 Q 292 228 314 244 Q 292 256 271 243 Z"/>
+      </clipPath>
+    </defs>
+
+    <!-- Background -->
+    <rect width="500" height="500" fill="url(#bgGlow)"/>
+    <circle id="auraCircle" cx="250" cy="260" r="230" fill="url(#crimsonAura)" opacity="0"/>
+
+    <!-- RC Particles -->
+    <g id="rcParticles"></g>
+
+    <!-- KAGUNE LAYER -->
+    <g id="kaguneGroup" filter="url(#kaguneGlow)" opacity="0">
+      <g id="tentacle1">
+        <path id="t1Outer" d="M 225 340 C 150 310, 75 240, 52 125 C 88 215, 165 280, 232 325 Z" fill="url(#kaguneCore2)"/>
+        <path id="t1Vein" d="M 228 333 C 158 298, 86 230, 56 132" fill="none" stroke="url(#kaguneVein)" stroke-width="2.4" stroke-linecap="round"/>
+      </g>
+      <g id="tentacle2">
+        <path id="t2Outer" d="M 220 365 C 130 365, 55 320, 22 230 C 72 295, 145 335, 226 348 Z" fill="url(#kaguneCore2)"/>
+        <path id="t2Vein" d="M 223 356 C 140 350, 68 310, 28 236" fill="none" stroke="url(#kaguneVein)" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <g id="tentacle3">
+        <path id="t3Outer" d="M 275 340 C 350 310, 425 240, 448 125 C 412 215, 335 280, 268 325 Z" fill="url(#kaguneCore1)"/>
+        <path id="t3Vein" d="M 272 333 C 342 298, 414 230, 444 132" fill="none" stroke="url(#kaguneVein)" stroke-width="2.4" stroke-linecap="round"/>
+      </g>
+      <g id="tentacle4">
+        <path id="t4Outer" d="M 280 365 C 370 365, 445 320, 478 230 C 428 295, 355 335, 274 348 Z" fill="url(#kaguneCore1)"/>
+        <path id="t4Vein" d="M 277 356 C 360 350, 432 310, 472 236" fill="none" stroke="url(#kaguneVein)" stroke-width="2" stroke-linecap="round"/>
+      </g>
+    </g>
+
+    <!-- CHARACTER RIG -->
+    <g id="characterRig">
+      <!-- Back Hair Volume (Fuller, textured silhouette) -->
+      <path d="M 142 238 C 130 162, 172 98, 250 96 C 328 98, 370 162, 358 238 C 368 272, 354 306, 334 320 C 327 290, 316 272, 250 272 C 184 272, 173 290, 166 320 C 146 306, 132 272, 142 238 Z" fill="url(#hairDeepShadow)"/>
+
+      <!-- Shoulders & High-Collar Turtleneck -->
+      <path d="M 92 500 C 102 415, 148 382, 202 368 L 298 368 C 352 382, 398 415, 408 500 Z" fill="#101016"/>
+      <path d="M 135 500 C 148 432, 182 400, 250 400 C 318 400, 352 432, 365 500 Z" fill="#171720"/>
+
+      <!-- Neck -->
+      <path d="M 213 310 L 287 310 L 294 388 C 265 404, 235 404, 206 388 Z" fill="url(#skinNeck)"/>
+      <path d="M 222 325 Q 236 358 246 392" fill="none" stroke="#8f5d52" stroke-width="2.5" opacity="0.45"/>
+      <path d="M 278 325 Q 264 358 254 392" fill="none" stroke="#8f5d52" stroke-width="2.5" opacity="0.45"/>
+
+      <!-- Collar Fold -->
+      <path d="M 202 364 Q 250 386 298 364 L 304 396 Q 250 418 196 396 Z" fill="#13131b" stroke="#262633" stroke-width="1.2"/>
+
+      <!-- Ears -->
+      <path d="M 168 238 C 154 234, 152 264, 166 278 C 171 282, 175 278, 176 270 Z" fill="#dfb5a4"/>
+      <path d="M 332 238 C 346 234, 348 264, 334 278 C 329 282, 325 278, 324 270 Z" fill="#cca090"/>
+
+      <!-- Head & Jawline -->
+      <path d="M 170 205
+               C 169 245, 176 284, 198 310
+               C 216 330, 236 342, 250 343
+               C 264 342, 284 330, 302 310
+               C 324 284, 331 245, 330 205
+               C 328 148, 294 122, 250 122
+               C 206 122, 172 148, 170 205 Z"
+            fill="url(#skinMain)" filter="url(#softShadow)"/>
+
+      <!-- Cheek & Jaw Shadows -->
+      <ellipse cx="204" cy="264" rx="22" ry="12" fill="url(#cheekShadow)"/>
+      <ellipse cx="296" cy="264" rx="22" ry="12" fill="url(#cheekShadow)"/>
+      <path d="M 176 255 C 185 296, 218 334, 250 341 C 282 334, 315 296, 324 255 C 316 292, 282 325, 250 331 C 218 325, 184 292, 176 255 Z" fill="#9c6a5e" opacity="0.32"/>
+
+      <!-- Cast Shadow on Forehead from Dense Bangs -->
+      <path d="M 172 200 Q 250 226 328 200 L 325 170 Q 250 155 175 170 Z" fill="#7a4c42" opacity="0.22"/>
+
+      <!-- Nose -->
+      <path d="M 248 242 L 244 276 L 251 280" fill="none" stroke="#9e6d61" stroke-width="1.8" stroke-linecap="round" opacity="0.6"/>
+      <ellipse cx="253" cy="279" rx="3.2" ry="1.8" fill="#8f5b50" opacity="0.45"/>
+
+      <!-- Mouth -->
+      <path d="M 232 304 Q 250 307 268 304" fill="none" stroke="#8c5452" stroke-width="2.1" stroke-linecap="round"/>
+      <path d="M 241 311 Q 250 314 259 311" fill="none" stroke="#b57d76" stroke-width="1.5" stroke-linecap="round" opacity="0.65"/>
+
+      <!-- LEFT EYE (Human) -->
+      <g id="humanEyeGroup">
+        <path d="M 185 235 Q 208 221 230 235" fill="none" stroke="#8a5b52" stroke-width="1.4" opacity="0.65"/>
+        <g clip-path="url(#humanEyeClip)">
+          <rect x="182" y="226" width="52" height="34" fill="#eceef2"/>
+          <rect x="182" y="226" width="52" height="9" fill="#9aa0b0" opacity="0.45"/>
+          <circle cx="208" cy="243" r="10.2" fill="#464552"/>
+          <circle cx="208" cy="243" r="7.5" fill="#2c2b36"/>
+          <circle cx="208" cy="243" r="4.2" fill="#0b0b0f"/>
+          <circle cx="204.5" cy="239.5" r="2.3" fill="#ffffff" opacity="0.92"/>
+          <circle cx="211.5" cy="246.5" r="1.1" fill="#ffffff" opacity="0.6"/>
+        </g>
+        <path d="M 184 244 Q 208 226 231 243" fill="none" stroke="#111116" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M 190 247 Q 208 255 227 245" fill="none" stroke="#593c38" stroke-width="1.2" opacity="0.6"/>
+      </g>
+
+      <!-- RIGHT EYE (Kakugan) -->
+      <g id="ghoulEyeGroup">
+        <path id="ghoulEyeBag" d="M 271 250 Q 292 261 314 250" fill="none" stroke="#4a1520" stroke-width="3" opacity="0.15"/>
+        <path d="M 270 235 Q 292 221 315 235" fill="none" stroke="#8a5b52" stroke-width="1.4" opacity="0.65"/>
+        <g clip-path="url(#ghoulEyeClip)">
+          <rect id="ghoulSclera" x="268" y="226" width="52" height="34" fill="#eceef2"/>
+          <g id="ghoulVeins" opacity="0" stroke="#d91432" stroke-width="0.95" fill="none">
+            <path d="M 272 243 L 281 241 L 285 244"/>
+            <path d="M 275 239 L 282 238"/>
+            <path d="M 312 243 L 303 241 L 299 244"/>
+            <path d="M 309 247 L 302 246"/>
+          </g>
+          <g id="ghoulIrisGlow">
+            <circle id="ghoulIrisOuter" cx="292" cy="243" r="10.4" fill="#464552"/>
+            <circle id="ghoulIrisInner" cx="292" cy="243" r="7.4" fill="#2c2b36"/>
+          </g>
+          <circle cx="292" cy="243" r="4.1" fill="#080305"/>
+          <circle cx="288.5" cy="239.5" r="2.3" fill="#ffffff" opacity="0.92"/>
+          <circle cx="295.5" cy="246.5" r="1.1" fill="#ffccd5" opacity="0.75"/>
+        </g>
+        <path d="M 269 243 Q 292 226 316 244" fill="none" stroke="#111116" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M 273 245 Q 292 255 310 247" fill="none" stroke="#593c38" stroke-width="1.2" opacity="0.6"/>
+      </g>
+
+      <!-- Eyebrows -->
+      <path id="browLeft" d="M 183 226 Q 206 216 232 227" fill="none" stroke="#1b1d26" stroke-width="3.2" stroke-linecap="round"/>
+      <path id="browRight" d="M 268 227 Q 294 216 317 226" fill="none" stroke="#1b1d26" stroke-width="3.2" stroke-linecap="round"/>
+
+      <!-- DENSE, FEATHERED MULTI-LAYER BANGS & HAIR -->
+      <g id="hairFrontGroup">
+        <!-- Deep Under-Layer Bangs (fills gaps between front locks) -->
+        <path d="M 164 176 C 156 208, 162 246, 176 276 C 178 242, 184 208, 194 178 Z" fill="url(#hairDeepShadow)"/>
+        <path d="M 188 156 C 184 194, 190 228, 204 252 C 204 222, 208 190, 218 158 Z" fill="url(#hairDeepShadow)"/>
+        <path d="M 212 146 C 212 184, 218 218, 232 240 C 232 210, 235 180, 244 148 Z" fill="url(#hairDeepShadow)"/>
+        <path d="M 238 144 C 242 180, 248 214, 260 236 C 258 206, 260 176, 268 146 Z" fill="url(#hairDeepShadow)"/>
+        <path d="M 262 146 C 270 184, 276 222, 274 254 C 284 224, 288 186, 286 150 Z" fill="url(#hairDeepShadow)"/>
+        <path d="M 284 152 C 296 190, 302 226, 298 258 C 308 226, 312 190, 306 158 Z" fill="url(#hairDeepShadow)"/>
+        <path d="M 304 164 C 320 198, 326 238, 318 274 C 330 242, 334 204, 324 172 Z" fill="url(#hairDeepShadow)"/>
+
+        <!-- Side Framing Locks -->
+        <path d="M 164 172 C 150 214, 152 272, 172 314 C 171 275, 174 232, 184 192 Z" fill="url(#hairBaseGrad)"/>
+        <path d="M 172 184 C 162 222, 165 266, 181 298 C 180 264, 183 228, 191 196 Z" fill="url(#hairAltGrad)"/>
+        <path d="M 336 172 C 350 214, 348 272, 328 314 C 329 275, 326 232, 316 192 Z" fill="url(#hairBaseGrad)"/>
+        <path d="M 328 184 C 338 222, 335 266, 319 298 C 320 264, 317 228, 309 196 Z" fill="url(#hairAltGrad)"/>
+
+        <!-- Main Crown Volume -->
+        <path d="M 154 196 C 150 132, 190 95, 250 95 C 310 95, 350 132, 346 196 C 320 166, 286 152, 250 152 C 214 152, 180 166, 154 196 Z" fill="url(#hairBaseGrad)"/>
+
+        <!-- Primary Dense Fringe (15 overlapping feathered locks across the forehead) -->
+        <!-- Left Temple Cluster -->
+        <path d="M 174 162 C 163 196, 166 234, 179 262 C 179 232, 183 198, 194 168 Z" fill="url(#hairBaseGrad)"/>
+        <path d="M 184 154 C 175 190, 179 226, 192 252 C 191 224, 195 192, 205 160 Z" fill="url(#hairAltGrad)"/>
+        <path d="M 195 148 C 188 186, 193 220, 207 244 C 205 216, 209 186, 218 154 Z" fill="url(#hairBaseGrad)"/>
+
+        <!-- Left-Center Cluster -->
+        <path d="M 207 142 C 202 180, 208 214, 222 238 C 220 210, 223 180, 231 148 Z" fill="url(#hairAltGrad)"/>
+        <path d="M 219 138 C 216 176, 223 210, 237 233 C 234 204, 237 176, 244 144 Z" fill="url(#hairBaseGrad)"/>
+        <path d="M 231 136 C 230 172, 237 204, 250 226 C 247 198, 249 170, 255 140 Z" fill="url(#hairAltGrad)"/>
+
+        <!-- Center Parting & Over-Eye Sweeping Locks -->
+        <path d="M 243 136 C 245 174, 252 206, 263 229 C 260 200, 260 172, 266 140 Z" fill="url(#hairBaseGrad)"/>
+        <path d="M 254 137 C 260 176, 266 212, 272 242 C 275 212, 276 176, 277 142 Z" fill="url(#hairAltGrad)"/>
+        <path d="M 265 139 C 274 180, 280 224, 275 260 C 287 228, 291 185, 288 145 Z" fill="url(#hairBaseGrad)"/>
+
+        <!-- Right-Center & Right Temple Cluster -->
+        <path d="M 277 142 C 288 182, 294 222, 291 256 C 301 224, 304 186, 299 148 Z" fill="url(#hairAltGrad)"/>
+        <path d="M 288 146 C 301 184, 307 222, 303 254 C 313 222, 315 186, 309 153 Z" fill="url(#hairBaseGrad)"/>
+        <path d="M 299 151 C 313 188, 319 224, 314 258 C 324 226, 326 190, 318 158 Z" fill="url(#hairAltGrad)"/>
+        <path d="M 309 158 C 324 194, 328 232, 321 268 C 333 236, 335 198, 325 166 Z" fill="url(#hairBaseGrad)"/>
+
+        <!-- Fine Wispy Split Ends & Flyaway Strands (for realistic hair texture) -->
+        <g stroke="url(#hairHighlightGrad)" stroke-linecap="round" fill="none">
+          <path d="M 189 155 Q 183 196 194 242" stroke-width="1.6"/>
+          <path d="M 203 148 Q 199 190 211 236" stroke-width="1.8"/>
+          <path d="M 216 142 Q 216 184 228 230" stroke-width="1.5"/>
+          <path d="M 230 138 Q 234 180 245 224" stroke-width="1.8"/>
+          <path d="M 249 138 Q 254 182 264 226" stroke-width="1.6"/>
+          <path d="M 263 140 Q 272 188 274 248" stroke-width="1.9"/>
+          <path d="M 276 143 Q 287 192 287 248" stroke-width="1.7"/>
+          <path d="M 290 148 Q 302 194 301 246" stroke-width="1.6"/>
+          <path d="M 304 154 Q 316 198 314 252" stroke-width="1.5"/>
+        </g>
+
+        <!-- Crown Silk Specular Halo -->
+        <path d="M 178 145 Q 250 113 322 145 Q 250 129 178 145 Z" fill="url(#hairHighlightGrad)"/>
+      </g>
+    </g>
+  </svg>
+
+  <div class="vignette"></div>
+
+  <div class="bottom-hud">
+    <div>
+      <div class="clock-readout" id="clockDisplay">00:00</div>
+      <div class="phase-sub" id="phaseLabel">HUMAN PHASE</div>
+    </div>
+    <div class="rc-badge">
+      <div class="rc-val" id="rcPercent">0%</div>
+      <div class="rc-label">RC FACTOR</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const modeToggle = document.getElementById('modeToggle');
+  const modeLabel = document.getElementById('modeLabel');
+  const modeDot = document.getElementById('modeDot');
+  const panelToggle = document.getElementById('panelToggle');
+  const timeDrawer = document.getElementById('timeDrawer');
+  const timeSlider = document.getElementById('timeSlider');
+  const simClock = document.getElementById('simClock');
+  const sliderStatus = document.getElementById('sliderStatus');
+  const presetBtns = document.querySelectorAll('.preset-btn');
+
+  const clockDisplay = document.getElementById('clockDisplay');
+  const phaseLabel = document.getElementById('phaseLabel');
+  const rcPercent = document.getElementById('rcPercent');
+
+  const auraCircle = document.getElementById('auraCircle');
+  const kaguneGroup = document.getElementById('kaguneGroup');
+  const characterRig = document.getElementById('characterRig');
+  const rcParticles = document.getElementById('rcParticles');
+
+  const bgStop0 = document.getElementById('bgStop0');
+  const bgStop1 = document.getElementById('bgStop1');
+
+  const skinStop0 = document.getElementById('skinStop0');
+  const skinStop1 = document.getElementById('skinStop1');
+  const skinStop2 = document.getElementById('skinStop2');
+
+  const hairTop = document.getElementById('hairTop');
+  const hairMid = document.getElementById('hairMid');
+  const hairBot = document.getElementById('hairBot');
+  const hairAltTop = document.getElementById('hairAltTop');
+  const hairAltMid = document.getElementById('hairAltMid');
+  const hairAltBot = document.getElementById('hairAltBot');
+  const hlTop = document.getElementById('hlTop');
+  const hlMid = document.getElementById('hlMid');
+  const hsTop = document.getElementById('hsTop');
+  const hsBot = document.getElementById('hsBot');
+  const browLeft = document.getElementById('browLeft');
+  const browRight = document.getElementById('browRight');
+
+  const ghoulSclera = document.getElementById('ghoulSclera');
+  const ghoulVeins = document.getElementById('ghoulVeins');
+  const ghoulIrisOuter = document.getElementById('ghoulIrisOuter');
+  const ghoulIrisInner = document.getElementById('ghoulIrisInner');
+  const ghoulIrisGlow = document.getElementById('ghoulIrisGlow');
+  const ghoulEyeBag = document.getElementById('ghoulEyeBag');
+
+  const t1Outer = document.getElementById('t1Outer');
+  const t1Vein = document.getElementById('t1Vein');
+  const t2Outer = document.getElementById('t2Outer');
+  const t2Vein = document.getElementById('t2Vein');
+  const t3Outer = document.getElementById('t3Outer');
+  const t3Vein = document.getElementById('t3Vein');
+  const t4Outer = document.getElementById('t4Outer');
+  const t4Vein = document.getElementById('t4Vein');
+
+  let isManual = false;
+  let manualMinutes = 720;
+  let surgeEnergy = 0;
+  let panelOpen = true;
+
+  function setManualMode(enabled) {
+    isManual = enabled;
+    if (isManual) {
+      modeLabel.textContent = 'РУЧНОЙ РЕЖИМ';
+      modeDot.style.background = '#e11d48';
+      modeDot.style.boxShadow = '0 0 8px #e11d48';
+      updateSimReadout();
+    } else {
+      modeLabel.textContent = 'АВТО: ВРЕМЯ';
+      modeDot.style.background = '#10b981';
+      modeDot.style.boxShadow = '0 0 8px #10b981';
+    }
+  }
+
+  modeToggle.addEventListener('click', () => {
+    if (!isManual) {
+      const now = new Date();
+      manualMinutes = now.getHours() * 60 + now.getMinutes();
+      timeSlider.value = manualMinutes;
+      setManualMode(true);
+      if (!panelOpen) {
+        panelOpen = true;
+        timeDrawer.classList.remove('collapsed');
+      }
+    } else {
+      setManualMode(false);
+    }
+  });
+
+  panelToggle.addEventListener('click', () => {
+    panelOpen = !panelOpen;
+    timeDrawer.classList.toggle('collapsed', !panelOpen);
+  });
+
+  // Dragging the slider automatically switches to manual time control
+  timeSlider.addEventListener('input', (e) => {
+    manualMinutes = parseInt(e.target.value, 10);
+    if (!isManual) setManualMode(true);
+    updateSimReadout();
+  });
+
+  presetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      manualMinutes = parseInt(btn.getAttribute('data-min'), 10);
+      timeSlider.value = manualMinutes;
+      if (!isManual) setManualMode(true);
+      updateSimReadout();
+    });
+  });
+
+  document.getElementById('kaneki-scene').addEventListener('click', () => {
+    surgeEnergy = Math.min(1.25, surgeEnergy + 0.8);
+  });
+
+  function updateSimReadout() {
+    const h = Math.floor(manualMinutes / 60);
+    const m = manualMinutes % 60;
+    const formatted = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    sliderStatus.innerHTML = `Ручное время: <strong id="simClock">${formatted}</strong>`;
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function mixRgb(c1, c2, t) {
+    const r = Math.round(lerp(c1[0], c2[0], t));
+    const g = Math.round(lerp(c1[1], c2[1], t));
+    const b = Math.round(lerp(c1[2], c2[2], t));
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  const particleNodes = [];
+  for (let i = 0; i < 24; i++) {
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    const r = 1.2 + Math.random() * 2.6;
+    c.setAttribute('r', r.toFixed(1));
+    c.setAttribute('fill', i % 3 === 0 ? '#ff4d6d' : '#e11d48');
+    rcParticles.appendChild(c);
+    particleNodes.push({
+      el: c,
+      x: 40 + Math.random() * 420,
+      y: Math.random() * 500,
+      speed: 0.25 + Math.random() * 0.55,
+      drift: 8 + Math.random() * 18,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+
+  function computeFactor() {
+    let mins, hh, mm;
+    if (isManual) {
+      mins = manualMinutes;
+      hh = Math.floor(mins / 60);
+      mm = mins % 60;
+    } else {
+      const now = new Date();
+      hh = now.getHours();
+      mm = now.getMinutes();
+      mins = hh * 60 + mm + now.getSeconds() / 60;
+      timeSlider.value = Math.floor(mins);
+      sliderStatus.innerHTML = `Авто (текущее): <strong>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</strong>`;
+    }
+
+    clockDisplay.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+
+    if (mins >= 360 && mins <= 1260) {
+      const t = (mins - 360) / 900;
+      return t * t * (3 - 2 * t);
+    }
+    return 1.0;
+  }
+
+  function animate(ms) {
+    const sec = ms * 0.001;
+    surgeEnergy = Math.max(0, surgeEnergy - 0.018);
+
+    const f = computeFactor();
+    const pct = Math.round(f * 100);
+    rcPercent.textContent = `${pct}%`;
+
+    if (f < 0.05) {
+      phaseLabel.textContent = 'HUMAN PHASE';
+    } else if (f < 0.5) {
+      phaseLabel.textContent = 'AWAKENING';
+    } else if (f < 0.98) {
+      phaseLabel.textContent = 'HALF-GHOUL SHIFT';
+    } else {
+      phaseLabel.textContent = 'CENTIPEDE / NIGHT';
+    }
+
+    // 1. Hair Color Interpolation
+    hairTop.setAttribute('stop-color', mixRgb([44, 48, 61], [255, 255, 255], f));
+    hairMid.setAttribute('stop-color', mixRgb([23, 25, 34], [234, 238, 246], f));
+    hairBot.setAttribute('stop-color', mixRgb([11, 12, 17], [182, 190, 206], f));
+
+    hairAltTop.setAttribute('stop-color', mixRgb([36, 40, 52], [244, 247, 252], f));
+    hairAltMid.setAttribute('stop-color', mixRgb([18, 20, 28], [216, 222, 234], f));
+    hairAltBot.setAttribute('stop-color', mixRgb([8, 9, 13], [164, 172, 190], f));
+
+    hlTop.setAttribute('stop-color', mixRgb([88, 96, 120], [255, 255, 255], f));
+    hlMid.setAttribute('stop-color', mixRgb([49, 55, 74], [240, 244, 255], f));
+
+    hsTop.setAttribute('stop-color', mixRgb([18, 20, 28], [156, 165, 184], f));
+    hsBot.setAttribute('stop-color', mixRgb([6, 7, 10], [112, 120, 138], f));
+
+    const browColor = mixRgb([27, 29, 38], [215, 220, 232], f);
+    browLeft.setAttribute('stroke', browColor);
+    browRight.setAttribute('stroke', browColor);
+
+    // 2. Skin Tone Subtle Pale Shift
+    skinStop0.setAttribute('stop-color', mixRgb([247, 223, 210], [242, 231, 228], f));
+    skinStop1.setAttribute('stop-color', mixRgb([232, 195, 178], [224, 206, 204], f));
+    skinStop2.setAttribute('stop-color', mixRgb([196, 148, 132], [182, 158, 162], f));
+
+    // 3. Kakugan Eye Transformation
+    ghoulSclera.setAttribute('fill', mixRgb([236, 238, 242], [14, 7, 10], Math.min(1, f * 1.25)));
+    ghoulIrisOuter.setAttribute('fill', mixRgb([70, 69, 82], [235, 18, 48], f));
+    ghoulIrisInner.setAttribute('fill', mixRgb([44, 43, 54], [150, 8, 28], f));
+    ghoulVeins.setAttribute('opacity', (Math.sin(f * Math.PI) * 0.85 + f * 0.35).toFixed(2));
+    ghoulEyeBag.setAttribute('opacity', (0.15 + f * 0.55).toFixed(2));
+
+    if (f > 0.25) {
+      ghoulIrisGlow.setAttribute('filter', 'url(#kakuganGlow)');
+    } else {
+      ghoulIrisGlow.removeAttribute('filter');
+    }
+
+    // 4. Background & Crimson Aura
+    bgStop0.setAttribute('stop-color', mixRgb([34, 31, 46], [56, 12, 22], f));
+    bgStop1.setAttribute('stop-color', mixRgb([16, 14, 23], [22, 7, 12], f));
+    auraCircle.setAttribute('opacity', (f * 0.75 + surgeEnergy * 0.25).toFixed(2));
+
+    // 5. Character Breathing
+    const breathY = Math.sin(sec * 1.6) * 1.8;
+    characterRig.setAttribute('transform', `translate(0, ${breathY.toFixed(2)})`);
+
+    // 6. Kagune Emergence & Organic Undulation
+    const kAlpha = Math.max(0, Math.min(1, (f - 0.06) / 0.55));
+    kaguneGroup.setAttribute('opacity', kAlpha.toFixed(3));
+
+    if (kAlpha > 0.01) {
+      const ext = lerp(0.18, 1.0, f) + surgeEnergy * 0.14;
+      const w1 = Math.sin(sec * 2.1) * 18 * ext;
+      const w2 = Math.cos(sec * 1.7 + 1.1) * 22 * ext;
+      const w3 = Math.sin(sec * 2.4 + 2.0) * 18 * ext;
+      const w4 = Math.cos(sec * 1.9 + 0.5) * 22 * ext;
+
+      const t1EndX = lerp(215, 52 + w1, ext);
+      const t1EndY = lerp(330, 125 - w2 * 0.5, ext);
+      t1Outer.setAttribute('d', `M 225 340 C ${lerp(220, 150 + w2, ext)} ${lerp(335, 310, ext)}, ${lerp(218, 75 - w1, ext)} ${lerp(332, 240, ext)}, ${t1EndX} ${t1EndY} C ${lerp(222, 88 - w1 * 0.6, ext)} ${lerp(330, 215, ext)}, ${lerp(226, 165 + w2 * 0.5, ext)} ${lerp(328, 280, ext)}, 232 325 Z`);
+      t1Vein.setAttribute('d', `M 228 333 C ${lerp(222, 158 + w2 * 0.8, ext)} ${lerp(332, 298, ext)}, ${lerp(220, 86 - w1 * 0.8, ext)} ${lerp(331, 230, ext)}, ${t1EndX + 4} ${t1EndY + 6}`);
+
+      const t2EndX = lerp(215, 22 + w2, ext);
+      const t2EndY = lerp(358, 230 + w1 * 0.7, ext);
+      t2Outer.setAttribute('d', `M 220 365 C ${lerp(218, 130, ext)} ${lerp(362, 365 + w1, ext)}, ${lerp(216, 55, ext)} ${lerp(360, 320 - w2, ext)}, ${t2EndX} ${t2EndY} C ${lerp(220, 72, ext)} ${lerp(355, 295 - w2 * 0.7, ext)}, ${lerp(223, 145, ext)} ${lerp(352, 335 + w1 * 0.6, ext)}, 226 348 Z`);
+      t2Vein.setAttribute('d', `M 223 356 C ${lerp(220, 140, ext)} ${lerp(358, 350 + w1 * 0.8, ext)}, ${lerp(218, 68, ext)} ${lerp(359, 310 - w2 * 0.8, ext)}, ${t2EndX + 5} ${t2EndY + 5}`);
+
+      const t3EndX = lerp(285, 448 + w3, ext);
+      const t3EndY = lerp(330, 125 - w4 * 0.5, ext);
+      t3Outer.setAttribute('d', `M 275 340 C ${lerp(280, 350 + w4, ext)} ${lerp(335, 310, ext)}, ${lerp(282, 425 - w3, ext)} ${lerp(332, 240, ext)}, ${t3EndX} ${t3EndY} C ${lerp(278, 412 - w3 * 0.6, ext)} ${lerp(330, 215, ext)}, ${lerp(274, 335 + w4 * 0.5, ext)} ${lerp(328, 280, ext)}, 268 325 Z`);
+      t3Vein.setAttribute('d', `M 272 333 C ${lerp(278, 342 + w4 * 0.8, ext)} ${lerp(332, 298, ext)}, ${lerp(280, 414 - w3 * 0.8, ext)} ${lerp(331, 230, ext)}, ${t3EndX - 4} ${t3EndY + 6}`);
+
+      const t4EndX = lerp(285, 478 + w4, ext);
+      const t4EndY = lerp(358, 230 + w3 * 0.7, ext);
+      t4Outer.setAttribute('d', `M 280 365 C ${lerp(282, 370, ext)} ${lerp(362, 365 + w3, ext)}, ${lerp(284, 445, ext)} ${lerp(360, 320 - w4, ext)}, ${t4EndX} ${t4EndY} C ${lerp(280, 428, ext)} ${lerp(355, 295 - w4 * 0.7, ext)}, ${lerp(277, 355, ext)} ${lerp(352, 335 + w3 * 0.6, ext)}, 274 348 Z`);
+      t4Vein.setAttribute('d', `M 277 356 C ${lerp(280, 360, ext)} ${lerp(358, 350 + w3 * 0.8, ext)}, ${lerp(282, 432, ext)} ${lerp(359, 310 - w4 * 0.8, ext)}, ${t4EndX - 5} ${t4EndY + 5}`);
+    }
+
+    // 7. Floating RC Particles
+    for (let i = 0; i < particleNodes.length; i++) {
+      const p = particleNodes[i];
+      p.y -= p.speed * (1 + surgeEnergy * 3);
+      if (p.y < -15) p.y = 515;
+      const cx = p.x + Math.sin(sec * 1.4 + p.phase) * p.drift;
+      p.el.setAttribute('cx', cx.toFixed(1));
+      p.el.setAttribute('cy', p.y.toFixed(1));
+      const pOpacity = f * (0.25 + 0.45 * Math.sin(sec * 2 + p.phase));
+      p.el.setAttribute('opacity', Math.max(0, pOpacity).toFixed(2));
+    }
+
+    requestAnimationFrame(animate);
+  }
+
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
